@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisis Iteratif vs Rekursif</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="container">
+        <div class="card animate-fade-in">
+            
+            <div class="card-header">
+                <div class="title-group">
+                    <div class="icon-box">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+                    </div>
+                    <h1>Analisis Iteratif vs Rekursif</h1>
+                </div>
+                <p class="subtitle">Bandingkan efisiensi algoritma penghitung frekuensi karakter.</p>
+            </div>
+
+            <div class="card-body">
+                
+                <div class="input-group">
+                    <label for="stringInput">Input Data</label>
+                    <textarea 
+                        id="stringInput" 
+                        placeholder="Masukkan string atau angka untuk diproses..."
+                    ></textarea>
+                </div>
+
+                <div class="divider">
+                    <div class="line"></div>
+                    <span>OR</span>
+                    <div class="line"></div>
+                </div>
+
+                <div class="input-group">
+                    <label>Import File (.txt)</label>
+                    <div class="file-drop-area">
+                        <input 
+                            type="file" 
+                            id="fileInput" 
+                            accept=".txt"
+                            onchange="handleFileSelect(this)"
+                        />
+                        <div class="drop-content">
+                            <div class="upload-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            </div>
+                            <p id="fileName" class="file-msg">Klik untuk upload atau drag & drop</p>
+                            <p class="file-hint">Hanya file TXT</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="processInput()" class="btn-primary">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    Mulai Komparasi
+                </button>
+            </div>
+
+            <div id="resultSection" class="result-section hidden">
+                
+                <div class="result-box">
+                    <div class="result-header">
+                        <div class="dot iterative-dot"></div>
+                        <h3>Hasil Iteratif</h3>
+                    </div>
+                    <pre id="iterativeOutput">Waiting for calculation...</pre>
+                    <div id="iterativeTime" class="time-badge">0.00 ms</div>
+                </div>
+
+                <div class="result-box">
+                    <div class="result-header">
+                        <div class="dot recursive-dot"></div>
+                        <h3>Hasil Rekursif</h3>
+                    </div>
+                    <pre id="recursiveOutput">Waiting for calculation...</pre>
+                    <div id="recursiveTime" class="time-badge">0.00 ms</div>
+                </div>
+
+                <div class="card-body" style="grid-column: span 2; padding-top: 0; border-top: 1px solid var(--slate-100); margin-top: 1.5rem;">
+                    <div class="result-header" style="margin-top: 1.5rem; margin-bottom: 0;">
+                        <h3>Runtime Analysis (Benchmark)</h3>
+                    </div>
+                    <p class="subtitle" style="font-size: 0.8rem; margin-bottom: 1rem;">
+                        Perbandingan total waktu untuk 1000x eksekusi pada berbagai panjang input (N).
+                    </p>
+                    <div style="position: relative; height: 350px; width: 100%;">
+                        <canvas id="runtimeChart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>MADE BY FADHIL FAZIL</p>
+    </div>
+
+    <script>
+    // --- VARIABEL GLOBAL ---
+    let file_content = "";
+    const MAX_CHAR = 256; 
+    let myChart = null; 
+
+    // --- HANDLING FILE UPLOAD ---
+    function handleFileSelect(input) {
+        const filename_display = document.getElementById('fileName');
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            filename_display.innerText = file.name;
+            filename_display.style.color = '#3b82f6';
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                file_content = e.target.result;
+                document.getElementById('stringInput').value = ""; 
+            };
+            reader.readAsText(file);
+        }
+    }
+
+    // --- FUNGSI UTAMA ---
+    function processInput() {
+        const text_input = document.getElementById('stringInput').value;
+        let input_data = "";
+
+        if (text_input !== "") {
+            input_data = text_input;
+        } else if (file_content !== "") {
+            input_data = file_content;
+        } else {
+            alert("Harap masukkan teks atau upload file terlebih dahulu.");
+            return;
+        }
+
+        const result_section = document.getElementById('resultSection');
+        if (result_section) {
+            result_section.classList.remove('hidden');
+        }
+
+        // 1. Logika Iteratif (Run Sekali untuk Tampilan)
+        try {
+            const t0 = performance.now();
+            const iter_result = solve_iterative(input_data);
+            const t1 = performance.now();
+            document.getElementById('iterativeOutput').textContent = iter_result;
+            document.getElementById('iterativeTime').textContent = (t1 - t0).toFixed(4) + " ms";
+        } catch (e) {
+            console.error("Error Iteratif:", e);
+        }
+
+        // 2. Logika Rekursif (Run Sekali untuk Tampilan)
+        try {
+            const t2 = performance.now();
+            const rec_result = solve_recursive_wrapper(input_data); 
+            const t3 = performance.now();
+            document.getElementById('recursiveOutput').textContent = rec_result;
+            document.getElementById('recursiveTime').textContent = (t3 - t2).toFixed(4) + " ms";
+        } catch (e) {
+            console.warn("Rekursif Gagal (Stack Overflow) pada input user.");
+            document.getElementById('recursiveOutput').textContent = "Error: Input terlalu panjang untuk Rekursif (Stack Overflow).";
+            document.getElementById('recursiveTime').textContent = "Failed";
+        }
+
+        // 3. Update Chart (Benchmark)
+        setTimeout(updateChart, 100);
+    }
+    
+    // --- LOGIKA ITERATIF ---
+    function solve_iterative(kata) {
+        let dataiteratif = new Array(MAX_CHAR).fill(null).map(() => ({ h: "", n: 0 }));
+        let i = 0;
+        
+        while (i < kata.length) {
+            let j = 0;
+            let done = false;
+            while (j < MAX_CHAR && !done) {
+                if (dataiteratif[j].h === "") {
+                    dataiteratif[j].h = kata[i];
+                    dataiteratif[j].n = 1;
+                    done = true;
+                } else if (dataiteratif[j].h === kata[i]) {
+                    dataiteratif[j].n++;
+                    done = true;
+                }
+                j++;
+            }
+            i++;
+        }
+        
+        let output = "";
+        for(let k=0; k<MAX_CHAR; k++) {
+            if(dataiteratif[k].h !== "") {
+                output += dataiteratif[k].h + " = " + dataiteratif[k].n + "\n";
+            }
+        }
+        return output === "" ? "No characters found" : output;
+    }
+
+    // --- LOGIKA REKURSIF ---
+    function recursive_logic(kata, i, j, data) {
+        if (i >= kata.length) return;
+        if (j >= MAX_CHAR) return; 
+
+        if (data[j].h === "") {
+            data[j].h = kata[i];
+            data[j].n = 1;
+            recursive_logic(kata, i + 1, 0, data);
+        }
+        else if (data[j].h === kata[i]) {
+            data[j].n++;
+            recursive_logic(kata, i + 1, 0, data);
+        }
+        else {
+            recursive_logic(kata, i, j + 1, data);
+        }
+    }
+
+    function solve_recursive_wrapper(kata) {
+        let datarekursif = new Array(MAX_CHAR).fill(null).map(() => ({ h: "", n: 0 }));
+        recursive_logic(kata, 0, 0, datarekursif);
+        
+        let output = "";
+        for(let k=0; k<MAX_CHAR; k++) {
+            if(datarekursif[k].h !== "") {
+                output += datarekursif[k].h + " = " + datarekursif[k].n + "\n";
+            }
+        }
+        return output === "" ? "No characters found" : output;
+    }
+
+    // --- LOGIKA CHART (BENCHMARK DENGAN LOOP/AMPLIFIED) ---
+    function generateRandomString(length) {
+        let result = '';
+        // Karakter terbatas agar stack tidak terlalu dalam (safety)
+        const characters = 'ABCDEabcde12345'; 
+        for (let i = 0; i < length; i++) {
+            result += characters.charAt(Math.floor(Math.random() * characters.length));
+        }
+        return result;
+    }
+
+    function updateChart() {
+        console.log("=== Memulai Update Chart (Amplified) ===");
+        
+        const ctxElement = document.getElementById('runtimeChart');
+        if (!ctxElement) return;
+
+        // Loop 1000x agar waktu terbaca jelas di grafik
+        const MULTIPLIER = 1000; 
+        const n_values = [10, 25, 50, 75, 100]; 
+        
+        const iter_times = [];
+        const rec_times = [];
+
+        for (let n of n_values) {
+            const dummyInput = generateRandomString(n);
+            
+            // 1. Benchmark Iteratif (1000x)
+            const t0 = performance.now();
+            for(let k=0; k<MULTIPLIER; k++) {
+                solve_iterative(dummyInput);
+            }
+            const t1 = performance.now();
+            iter_times.push((t1 - t0)); 
+
+            // 2. Benchmark Rekursif (1000x)
+            const t2 = performance.now();
+            try {
+                for(let k=0; k<MULTIPLIER; k++) {
+                    solve_recursive_wrapper(dummyInput);
+                }
+                const t3 = performance.now();
+                rec_times.push((t3 - t2));
+            } catch (e) {
+                console.warn(`Rekursif crash di N=${n}`);
+                rec_times.push(null);
+            }
+        }
+
+        if (myChart) {
+            myChart.destroy();
+        }
+
+        myChart = new Chart(ctxElement, {
+            type: 'line',
+            data: {
+                labels: n_values,
+                datasets: [
+                    {
+                        label: `Iteratif (${MULTIPLIER}x runs)`,
+                        data: iter_times,
+                        borderColor: '#14b8a6', // Teal
+                        backgroundColor: '#14b8a6',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        pointRadius: 4
+                    },
+                    {
+                        label: `Rekursif (${MULTIPLIER}x runs)`,
+                        data: rec_times,
+                        borderColor: '#ec4899', // Pink
+                        backgroundColor: '#ec4899',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        spanGaps: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    title: { 
+                        display: true, 
+                        text: `Perbandingan Total Waktu untuk ${MULTIPLIER} Eksekusi` 
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ': ' + context.parsed.y.toFixed(3) + ' ms';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        title: { display: true, text: 'Panjang Karakter (N)' }
+                    },
+                    y: { 
+                        beginAtZero: true,
+                        title: { display: true, text: 'Total Waktu (ms)' }
+                    }
+                }
+            }
+        });
+    }
+    </script>
+</body>
+</html>
